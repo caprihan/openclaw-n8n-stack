@@ -105,10 +105,22 @@ The `workflows/` directory contains ready-to-use n8n workflows:
 
 | Workflow | Description |
 |----------|-------------|
-| `ripr-chatgpt-validator.json` | Multi-LLM fact-checking (ChatGPT) |
-| `ripr-gemini-validator.json` | Multi-LLM fact-checking (Gemini) |
-| `email-triage.json` | AI-powered email summarization |
-| `social-monitor.json` | Track mentions and trends |
+| `ripr-gpt-workflow.json` | Multi-LLM fact-checking with ChatGPT |
+| `ripr-gemini-workflow.json` | Multi-LLM fact-checking with Gemini |
+
+For X/Twitter monitoring, OpenClaw users can install the separate [TweetClaw](https://github.com/Xquik-dev/tweetclaw) plugin:
+
+```bash
+docker compose exec openclaw \
+  openclaw plugins install clawhub:@xquik/tweetclaw
+docker compose exec openclaw \
+  openclaw config set tools.alsoAllow '["explore", "tweetclaw"]'
+docker compose restart openclaw
+```
+
+TweetClaw adds the `explore` tool for X research and an optional `tweetclaw` tool for approved live workflows. Configure credentials through the [TweetClaw guide](https://github.com/Xquik-dev/tweetclaw#configure). Use it to gather X/Twitter signals, then hand the summarized result to an n8n workflow through the webhook pattern below.
+
+Xquik is an independent third-party service. Not affiliated with X Corp. "Twitter" and "X" are trademarks of X Corp.
 
 ## Configuration
 
