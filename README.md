@@ -105,10 +105,9 @@ The `workflows/` directory contains ready-to-use n8n workflows:
 
 | Workflow | Description |
 |----------|-------------|
-| `ripr-chatgpt-validator.json` | Multi-LLM fact-checking (ChatGPT) |
-| `ripr-gemini-validator.json` | Multi-LLM fact-checking (Gemini) |
-| `email-triage.json` | AI-powered email summarization |
-| `social-monitor.json` | Track mentions and trends |
+| `ripr-gpt-workflow.json` | Multi-LLM fact-checking (ChatGPT) |
+| `ripr-gemini-workflow.json` | Multi-LLM fact-checking (Gemini) |
+| `trigger-openclaw-agent.json` | External → agent: n8n calls OpenClaw's `/hooks/agent` (the "other direction") |
 
 ## Configuration
 
@@ -138,6 +137,73 @@ curl -X POST "http://n8n:5678/webhook/my-workflow" \
 ```
 
 The `N8N_WEBHOOK_BASE` environment variable is pre-configured so OpenClaw knows where to find n8n.
+
+## The Other Direction: Triggering OpenClaw from n8n
+
+The previous section covers **OpenClaw → n8n** (the agent calls an n8n webhook). There's a second, reverse method: **n8n → OpenClaw**, where an external system (n8n, GitHub, Make.com, Gmail Pub/Sub, a cron job…) calls **OpenClaw's gateway `/hooks` endpoint** to wake the agent or run a standalone instruction. This is the approach referenced in [caprihan/openclaw-n8n-stack#1](https://github.com/caprihan/openclaw-n8n-stack/issues/1).
+
+### How it works
+
+OpenClaw's gateway exposes a `/hooks` surface, guarded by an `enabled` flag and a shared `token`:
+
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /hooks/wake` | Wakes the running agent with text + an alert `mode` |
+| `POST /hooks/agent` | Runs a **standalone** instruction; supports `deliver` + `channel` for auto-routing the reply |
+
+Both accept the same auth scheme: a Bearer token equal to the `hooks.token` in `config/openclaw.json`.
+
+### 1. Enable the endpoint
+
+In `config/openclaw.json` (see the example in `config/openclaw.example.json`):
+
+```json
+"hooks": {
+  "enabled": true,
+  "token": "<a-long-random-secret>"
+}
+```
+
+Put that same secret in your `.env` as `OPENCLAW_HOOKS_TOKEN` so n8n workflows can authenticate. Keep `hooks.enabled: false` when you don't need external triggers — the example ships with it disabled by default.
+
+### 2. Call it from n8n
+
+Use an **HTTP Request** node in n8n pointing at the gateway's internal address. Because n8n and OpenClaw share the `ai-stack` Docker network, n8n reaches OpenClaw at `http://openclaw:3456` (exposed to the container as `OPENCLAW_GATEWAY_URL`):
+
+```json
+{
+  "instructions": "Review the PR and post a summary",
+  "deliver": true,
+  "channel": "telegram"
+}
+```
+
+Send it with an `Authorization: Bearer <OPENCLAW_HOOKS_TOKEN>` header. The ready-to-import example is `workflows/trigger-openclaw-agent.json`.
+
+### 3. Or call it from anywhere with `curl`
+
+```bash
+# From a host that can reach the gateway (port 3456)
+curl -X POST "http://localhost:3456/hooks/wake" \
+  -H "Authorization: Bearer <OPENCLAW_HOOKS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "New email triaged", "mode": "alert"}'
+
+# Run a standalone agent instruction, routing the reply to Telegram
+curl -X POST "http://localhost:3456/hooks/agent" \
+  -H "Authorization: Bearer <OPENCLAW_HOOKS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"instructions": "Summarize my unread inbox", "deliver": true, "channel": "telegram"}'
+```
+
+### Which direction do I need?
+
+| Direction | Trigger | Use case |
+|-----------|---------|----------|
+| **OpenClaw → n8n** | Agent calls `http://n8n:5678/webhook/...` | Agent-driven: the agent fires an n8n workflow as part of a task |
+| **n8n → OpenClaw** | External calls `http://openclaw:3456/hooks/...` | Event-driven: a webhook/event *starts* the agent (e.g. GitHub PR, incoming email) |
+
+Use the first when the **agent is in the loop** and the second when an **external event should start the agent**. You can combine both for closed-loop automations.
 
 ## Updating
 

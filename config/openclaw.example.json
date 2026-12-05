@@ -29,5 +29,10 @@
   "n8n": {
     "webhookBase": "http://n8n:5678/webhook",
     "enabled": true
+  },
+
+  "hooks": {
+    "enabled": false,
+    "token": "REPLACE-WITH-A-LONG-RANDOM-SECRET"
   }
 }
