@@ -49,6 +49,9 @@ services:
       # AI API Keys (shared with OpenClaw)
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      # Reverse direction: let n8n workflows call OpenClaw's /hooks endpoint
+      - OPENCLAW_HOOKS_TOKEN=${OPENCLAW_HOOKS_TOKEN:-}
+      - OPENCLAW_GATEWAY_URL=${OPENCLAW_GATEWAY_URL:-http://openclaw:3456}
     ports:
       - "5678:5678"
     restart: unless-stopped
